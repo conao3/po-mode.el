@@ -61,7 +61,13 @@ Add the following to your init file:
 
 * Basic Usage
 
-When visiting a PO file, ~po-mode~ activates automatically. Key bindings include:
+When visiting a PO file, ~po-mode~ activates automatically. The mode line counts the translated (t), fuzzy (f), untranslated (u) and obsolete (o) entries.
+
+[[file:images/po-mode.png]]
+
+The screenshots use sample data and the ~modus-operandi~ theme.
+
+Key bindings include:
 
 | Key       | Description                              |
 |-----------+------------------------------------------|
@@ -73,6 +79,14 @@ When visiting a PO file, ~po-mode~ activates automatically. Key bindings include
 | =w=       | Copy msgid to the kill ring              |
 | =V=       | Validate the PO file                     |
 | =?=       | Display help                             |
+
+=RET= opens the msgstr of the current entry in another window, with its msgid highlighted. =C-c C-c= applies the edit and =C-c C-k= aborts it.
+
+[[file:images/edit-msgstr.png]]
+
+=V= checks the file with GNU ~msgfmt~ and shows the result.
+
+[[file:images/validate.png]]
 
 * Related Resources
 
