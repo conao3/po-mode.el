@@ -1,7 +1,7 @@
 #+author: conao3
 
-#+html: <p align="center"><img src="docs/assets/banner.png" alt="po-mode.el: Major mode for editing PO file (distributed by GNU gettext)" width="880"></p>
-#+html: <p align="center"><strong>Major mode for editing PO file (distributed by GNU gettext)</strong></p>
+#+html: <p align="center"><img src="docs/assets/banner.png" alt="po-mode.el: GNU gettext&#x27;s po-mode for Emacs, a major mode for editing PO files" width="880"></p>
+#+html: <p align="center"><strong>GNU gettext's po-mode for Emacs, a major mode for editing PO files</strong></p>
 #+html: <p align="center"><a href="https://elispore.conao3.com/?q=repo:conao3/po-mode.el"><img src="https://img.shields.io/static/v1?label=elispore&message=po-mode.el&color=c96442" alt="Elispore"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/po-mode.el" alt="License"></a> <a href="https://github.com/conao3/po-mode.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/po-mode.el?style=flat" alt="GitHub stars"></a></p>
 #+html: <p align="center"><a href="#installation">Installation</a> | <a href="#basic-usage">Basic Usage</a> | <a href="#license">License</a></p>
 #+html: <h1>po-mode.el</h1>
