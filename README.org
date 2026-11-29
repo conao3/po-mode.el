@@ -74,7 +74,7 @@ Key bindings include:
 | =u=       | Move to next untranslated entry          |
 | =f=       | Move to next fuzzy entry                 |
 | =k=       | Kill the current entry's translation     |
-| =w=       | Copy msgid to the kill ring              |
+| =w=       | Copy msgstr to the kill ring             |
 | =V=       | Validate the PO file                     |
 | =?=       | Display help                             |
 
