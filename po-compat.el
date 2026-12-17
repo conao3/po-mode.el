@@ -1,4 +1,4 @@
-;;; po-compat.el --- basic support of PO translation files -*- coding: latin-1; -*-
+;;; po-compat.el --- basic support of PO translation files -*- coding: latin-1; lexical-binding: t; -*-
 
 ;; Copyright (C) 1995-2002, 2010, 2015-2016 Free Software Foundation, Inc.
 
@@ -42,6 +42,8 @@
 ;;   - GNU Emacs (version 20 and above) -> po-EMACS20 = t,
 ;;   - GNU Emacs (version 19) -> no flag.
 (eval-and-compile
+  (defvar po-EMACS20 nil "Whether modern GNU Emacs APIs are available.")
+  (defvar po-XEMACS nil "Whether the editor is XEmacs.")
   (cond ((string-match "XEmacs\\|Lucid" emacs-version)
          (setq po-EMACS20 nil po-XEMACS t))
         ((and (string-lessp "19" emacs-version) (featurep 'faces))
@@ -54,7 +56,7 @@
       (fset 'po-with-temp-buffer (symbol-function 'with-temp-buffer))
 
     (defmacro po-with-temp-buffer (&rest forms)
-      "Create a temporary buffer, and evaluate FORMS there like 'progn'."
+      "Create a temporary buffer, and evaluate FORMS there like `progn'."
       (let ((curr-buffer (make-symbol "curr-buffer"))
             (temp-buffer (make-symbol "temp-buffer")))
         `(let ((,curr-buffer (current-buffer))
@@ -67,6 +69,9 @@
              (set-buffer ,curr-buffer)
              (and (buffer-name ,temp-buffer)
                   (kill-buffer ,temp-buffer))))))))
+
+(declare-function codepage-setup "codepage" (codepage))
+(declare-function cp-supported-codepages "codepage" ())
 
 (defconst po-content-type-charset-alist
   '(; Note: Emacs 21 doesn't support all encodings, thus the missing entries.
@@ -146,11 +151,10 @@
     ;("GEORGIAN-PS" . ??)
     ("UTF-8" . utf-8)        ; requires Mule-UCS in Emacs 20, or Emacs 21
     )
-  "How to convert a GNU libc/libiconv canonical charset name as seen in
-Content-Type into a Mule coding system.")
+  "Map charset names from a Content-Type header to Mule coding systems.")
 
 (defun po-find-charset (filename)
-  "Return PO file charset value."
+  "Return the PO file charset declared in FILENAME."
   (interactive)
   (let ((charset-regexp
          "^\"Content-Type: text/plain;[ \t]*charset=\\(.*\\)\\\\n\"")
@@ -200,6 +204,8 @@ Called through file-coding-system-alist, before the file is visited for real."
                 (list (cond ((and try-symbol (coding-system-p try-symbol))
                              try-symbol)
                             ((and po-EMACS20
+                                  (fboundp 'cp-supported-codepages)
+                                  (fboundp 'codepage-setup)
                                   (not (string-lessp "23" emacs-version))
                                   (string-match "\\`cp[1-9][0-9][0-9]?\\'"
                                                 try-string)

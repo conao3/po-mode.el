@@ -1,4 +1,4 @@
-;;; start-po.el -- autoload definitions for viewing and editing PO files
+;;; start-po.el --- autoload definitions for viewing and editing PO files -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 1995-2004, 2015-2016 Free Software Foundation, Inc.
 ;;
@@ -35,9 +35,8 @@
 
 Special commands:
 \\{po-mode-map}
-Turning on PO mode calls the value of the variable 'po-mode-hook',
-if that value is non-nil.  Behaviour may be adjusted through some variables,
-all reachable through 'M-x customize', in group 'Emacs.Editing.I18n.Po'."
+PO mode runs `po-mode-hook' after initialization.
+Use \\[customize-group] to adjust options in the `po' group."
   t)
 (setq auto-mode-alist
       (cons '("\\.po\\'\\|\\.po\\." . po-mode) auto-mode-alist))
@@ -52,3 +51,6 @@ Return a Mule (DECODING . ENCODING) pair, according to PO file charset.
 Called through file-coding-system-alist, before the file is visited for real."))
 (modify-coding-system-alist 'file "\\.po[t]?\\'\\|\\.po\\."
                             'po-find-file-coding-system)
+
+(provide 'start-po)
+;;; start-po.el ends here

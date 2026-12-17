@@ -1,4 +1,4 @@
-;;; po-mode.el -- major mode for GNU gettext PO files
+;;; po-mode.el --- major mode for GNU gettext PO files -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 1995-2002, 2005-2008, 2010, 2015-2016 Free Software
 ;; Foundation, Inc.
@@ -57,7 +57,7 @@
 ;;    msgstr[1] line, so that the translator just needs to press RET to edit
 ;;    that.
 ;;  - If msgstr[1] is empty but msgstr[0] is not, it would be ergonomic if the
-;;    contents of msgstr[0] would be copied. (Not sure if this should happen
+;;    contents of msgstr[0] would be copied.  (Not sure if this should happen
 ;;    at the end of the editing msgstr[0] or at the beginning of the editing
 ;;    of msgstr[1].) Reason: These two strings are usually very similar.
 
@@ -75,6 +75,8 @@ Version number of this version of po-mode.el.")
 ;;   - GNU Emacs (version 20 and above) -> po-EMACS20 = t,
 ;;   - GNU Emacs (version 19) -> no flag.
 (eval-and-compile
+  (defvar po-EMACS20 nil "Whether modern GNU Emacs APIs are available.")
+  (defvar po-XEMACS nil "Whether the editor is XEmacs.")
   (cond ((string-match "XEmacs\\|Lucid" emacs-version)
          (setq po-EMACS20 nil po-XEMACS t))
         ((and (string-lessp "19" emacs-version) (featurep 'faces))
@@ -84,11 +86,16 @@ Version number of this version of po-mode.el.")
 ;; Experiment with Emacs LISP message internationalisation.
 (eval-and-compile
   (or (fboundp 'set-translation-domain)
-      (defsubst set-translation-domain (string) nil))
+      (defsubst set-translation-domain (_string) nil))
   (or (fboundp 'translate-string)
       (defsubst translate-string (string) string)))
-(defsubst _ (string) (translate-string string))
-(defsubst N_ (string) string)
+(defsubst _ (string)
+  "Return the translation of STRING."
+  (translate-string string))
+
+(defsubst N_ (string)
+  "Mark STRING for translation and return it unchanged."
+  string)
 
 ;; Handle missing 'customs' package.
 (eval-and-compile
@@ -97,15 +104,15 @@ Version number of this version of po-mode.el.")
     (error nil))
   (if (and (featurep 'custom) (fboundp 'custom-declare-variable))
       nil
-    (defmacro defgroup (&rest args)
+    (defmacro defgroup (&rest _args)
       nil)
-    (defmacro defcustom (var value doc &rest args)
+    (defmacro defcustom (var value doc &rest _args)
       `(defvar ,var ,value ,doc))))
 
 ;;; Customisation.
 
 (defgroup po nil
-  "Major mode for editing PO files"
+  "Major mode for editing PO files."
   :group 'i18n)
 
 (defcustom po-auto-edit-with-msgid nil
@@ -192,8 +199,8 @@ to get mangled."
 
 (defcustom po-highlight-face 'highlight
   "*The face used for PO mode highlighting.  For Emacses with overlays.
-Possible values are 'highlight', 'modeline', 'secondary-selection',
-'region', and 'underline'.
+Possible values include `highlight', `modeline', `secondary-selection',
+`region', and `underline'.
 This variable can be set by the user to whatever face they desire.
 It's most convenient if the cursor color and highlight color are
 slightly different."
@@ -478,15 +485,15 @@ slightly different."
     ("Zulu" . "zu")
     )
   "*Association list giving team codes from team names.
-This is used for generating a submission file name for the 'M' command.
-If a string instead of an alist, it is a team code to use unconditionnally."
+This is used for generating a submission file name for the mail command.
+A string instead of an alist provides a team code to use unconditionally."
   :type 'sexp
   :group 'po)
 
 (defcustom po-gzip-uuencode-command "gzip -9 | uuencode -m"
   "*The filter to use for preparing a mail invoice of the PO file.
 Normally \"gzip -9 | uuencode -m\", remove the -9 for lesser compression,
-or remove the -m if you are not using the GNU version of 'uuencode'."
+or remove the -m if you are not using the GNU version of `uuencode'."
   :type 'string
   :group 'po)
 
@@ -509,7 +516,7 @@ or remove the -m if you are not using the GNU version of 'uuencode'."
   (if (fboundp 'match-string-no-properties)
       (fset 'po-match-string (symbol-function 'match-string-no-properties))
     (defun po-match-string (number)
-      "Return string of text matched by last search."
+      "Return the text of submatch NUMBER from the last search."
       (po-buffer-substring (match-beginning number) (match-end number)))))
 
 ;; Handle missing 'with-temp-buffer' function.
@@ -518,7 +525,7 @@ or remove the -m if you are not using the GNU version of 'uuencode'."
       (fset 'po-with-temp-buffer (symbol-function 'with-temp-buffer))
 
     (defmacro po-with-temp-buffer (&rest forms)
-      "Create a temporary buffer, and evaluate FORMS there like 'progn'."
+      "Create a temporary buffer, and evaluate FORMS there like `progn'."
       (let ((curr-buffer (make-symbol "curr-buffer"))
             (temp-buffer (make-symbol "temp-buffer")))
         `(let ((,curr-buffer (current-buffer))
@@ -566,6 +573,20 @@ or remove the -m if you are not using the GNU version of 'uuencode'."
       "Force the mode-line of the current buffer to be redisplayed."
       (set-buffer-modified-p (buffer-modified-p)))))
 
+(declare-function make-extent "extents" (start end &optional object))
+(declare-function set-extent-face "extents" (extent face))
+(declare-function set-extent-endpoints "extents" (extent start end &optional object))
+(declare-function detach-extent "extents" (extent))
+(declare-function ediff-quit "ediff-util" (reverse-default-keep-variants))
+(defvar ediff-mode-map)
+
+(defun po--add-xemacs-menu (menu)
+  "Install MENU on XEmacs, where Easy Menu needs an explicit call."
+  (when po-XEMACS
+    ;; This call is a no-op only on GNU Emacs.
+    (with-suppressed-warnings ((obsolete easy-menu-add))
+      (easy-menu-add menu))))
+
 ;; Handle portable highlighting.  Code has been adapted (OK... stolen! :-)
 ;; from 'ispell.el'.
 (eval-and-compile
@@ -574,7 +595,7 @@ or remove the -m if you are not using the GNU version of 'uuencode'."
 
     (defun po-create-overlay ()
       "Create and return a deleted overlay structure.
-The variable 'po-highlight-face' selects the face to use for highlighting."
+The variable `po-highlight-face' selects the face to use for highlighting."
       (let ((overlay (make-overlay (point) (point))))
         (overlay-put overlay 'face po-highlight-face)
         ;; The fun thing is that a deleted overlay retains its face, and is
@@ -587,7 +608,7 @@ The variable 'po-highlight-face' selects the face to use for highlighting."
 If limits are not relative to the current buffer, use optional BUFFER."
       (move-overlay overlay start end (or buffer (current-buffer))))
 
-    (defun po-rehighlight (overlay)
+    (defun po-rehighlight (_overlay)
       "Ensure OVERLAY is highlighted."
       ;; There is nothing to do, as GNU Emacs allows multiple highlights.
       nil)
@@ -613,7 +634,7 @@ The current buffer should be in PO mode, when this function is called."
 If limits are not relative to the current buffer, use optional BUFFER."
       (set-extent-endpoints extent start end (or buffer (current-buffer))))
 
-    (defun po-rehighlight (extent)
+    (defun po-rehighlight (_extent)
       "Ensure EXTENT is highlighted."
       ;; Nothing to do here.
       nil)
@@ -632,23 +653,23 @@ If limits are not relative to the current buffer, use optional BUFFER."
       "Use OVERLAY to highlight the string from START to END.
 If limits are not relative to the current buffer, use optional BUFFER.
 No doubt that highlighting, when Emacs does not allow it, is a kludge."
-      (save-excursion
-        (and buffer (set-buffer buffer))
-        (let ((modified (buffer-modified-p))
-              (buffer-read-only nil)
-              (inhibit-quit t)
-              (buffer-undo-list t)
-              (text (buffer-substring start end)))
-          (goto-char start)
-          (delete-region start end)
-          (insert-char ?  (- end start))
-          (sit-for 0)
-          (setq inverse-video (not inverse-video))
-          (delete-region start end)
-          (insert text)
-          (sit-for 0)
-          (setq inverse-video (not inverse-video))
-          (set-buffer-modified-p modified)))
+      (with-current-buffer (or buffer (current-buffer))
+        (save-excursion
+          (let ((modified (buffer-modified-p))
+                (buffer-read-only nil)
+                (inhibit-quit t)
+                (buffer-undo-list t)
+                (text (buffer-substring start end)))
+            (goto-char start)
+            (delete-region start end)
+            (insert-char ?  (- end start))
+            (sit-for 0)
+            (setq inverse-video (not inverse-video))
+            (delete-region start end)
+            (insert text)
+            (sit-for 0)
+            (setq inverse-video (not inverse-video))
+            (set-buffer-modified-p modified))))
       (set-marker (car overlay) start (or buffer (current-buffer)))
       (set-marker (cdr overlay) end (or buffer (current-buffer))))
 
@@ -667,13 +688,13 @@ No doubt that highlighting, when Emacs does not allow it, is a kludge."
             (start (marker-position (car overlay)))
             (end (marker-position (cdr overlay))))
         (if buffer
-            (save-excursion
-              (set-buffer buffer)
-              (let ((modified (buffer-modified-p))
-                    (buffer-read-only nil)
-                    (inhibit-quit t)
-                    (buffer-undo-list t))
-                (let ((text (buffer-substring start end)))
+            (with-current-buffer buffer
+              (save-excursion
+                (let ((modified (buffer-modified-p))
+                      (buffer-read-only nil)
+                      (inhibit-quit t)
+                      (buffer-undo-list t)
+                      (text (buffer-substring start end)))
                   (goto-char start)
                   (delete-region start end)
                   (insert-char ?  (- end start))
@@ -999,7 +1020,7 @@ Initialize or replace current translation with the original message"))])
   "List of auxiliary PO files, in completing read format.")
 
 (defvar po-auxiliary-cursor nil
-  "Cursor into the 'po-auxiliary-list'.")
+  "Cursor into `po-auxiliary-list'.")
 
 (defvar po-compose-mail-function
   (let ((functions '(compose-mail-other-window
@@ -1018,7 +1039,7 @@ Initialize or replace current translation with the original message"))])
           ((fboundp 'mail)
            (function (lambda (to subject)
                        (mail nil to subject))))
-          (t (function (lambda (to subject)
+          (t (function (lambda (to _subject)
                          (error (_"I do not know how to mail to '%s'") to))))))
   "Function to start composing an electronic message.")
 
@@ -1176,9 +1197,8 @@ Initialize or replace current translation with the original message"))])
 
 Special commands:
 \\{po-mode-map}
-Turning on PO mode calls the value of the variable 'po-mode-hook',
-if that value is non-nil.  Behaviour may be adjusted through some variables,
-all reachable through 'M-x customize', in group 'Emacs.Editing.I18n.Po'."
+PO mode runs `po-mode-hook' after initialization.
+Use \\[customize-group] to adjust options in the `po' group."
   (interactive)
   (kill-all-local-variables)
   (setq major-mode 'po-mode
@@ -1187,7 +1207,7 @@ all reachable through 'M-x customize', in group 'Emacs.Editing.I18n.Po'."
   (if (fboundp 'easy-menu-define)
       (progn
         (easy-menu-define po-mode-menu po-mode-map "" po-mode-menu-layout)
-        (and po-XEMACS (easy-menu-add po-mode-menu))))
+        (po--add-xemacs-menu po-mode-menu)))
   (set (make-local-variable 'font-lock-defaults) '(po-font-lock-keywords t))
 
   (set (make-local-variable 'po-read-only) buffer-read-only)
@@ -1228,7 +1248,10 @@ all reachable through 'M-x customize', in group 'Emacs.Editing.I18n.Po'."
   (set (make-local-variable 'po-string-end) nil)
   (set (make-local-variable 'po-marking-overlay) (po-create-overlay))
 
-  (add-hook 'write-contents-hooks 'po-replace-revision-date)
+  (if (boundp 'write-contents-functions)
+      (add-hook 'write-contents-functions #'po-replace-revision-date nil t)
+    (with-suppressed-warnings ((obsolete write-contents-hooks))
+      (add-hook 'write-contents-hooks 'po-replace-revision-date)))
 
   (run-hooks 'po-mode-hook)
   (message (_"You may type 'h' or '?' for a short PO mode reminder.")))
@@ -1444,7 +1467,7 @@ Can be customized with the `po-auto-update-file-header' variable."
   "Find the extent of the PO file entry where the cursor is.
 Set variables po-start-of-entry, po-start-of-msgctxt, po-start-of-msgid,
 po-start-of-msgid_plural, po-start-of-msgstr-block, po-end-of-entry, and
-po-entry-type to meaningful values. po-entry-type may be set to: obsolete,
+po-entry-type to meaningful values.  po-entry-type may be set to: obsolete,
 fuzzy, untranslated, or translated."
   (let ((here (point)))
     (if (re-search-backward po-any-msgstr-block-regexp nil t)
@@ -1747,8 +1770,7 @@ If WRAP is not nil, the search may wrap around the buffer."
 ;; Fuzzy entries.
 
 (defvar po-fuzzy-regexp "^#, .*fuzzy"
-  "Regexp matching the string inserted by msgmerge for translations
-which does not match exactly.")
+  "Regexp matching a fuzzy flag inserted by msgmerge.")
 
 (defun po-next-fuzzy-entry ()
   "Find the next fuzzy entry, wrapping around if necessary."
@@ -1882,12 +1904,13 @@ Surrounding quotes are already excluded by the position of START and END."
      (replace-match "" t t))
    ;; Unquote individual characters.
    (goto-char (point-min))
-   (while (re-search-forward "\\\\[\"abfnt\\0-7]" nil t)
+   (while (re-search-forward "\\\\[\"abfnrt\\0-7]" nil t)
      (cond ((eq (preceding-char) ?\") (replace-match "\"" t t))
            ((eq (preceding-char) ?a) (replace-match "\a" t t))
            ((eq (preceding-char) ?b) (replace-match "\b" t t))
            ((eq (preceding-char) ?f) (replace-match "\f" t t))
            ((eq (preceding-char) ?n) (replace-match "\n" t t))
+           ((eq (preceding-char) ?r) (replace-match "\r" t t))
            ((eq (preceding-char) ?t) (replace-match "\t" t t))
            ((eq (preceding-char) ?\\) (replace-match "\\" t t))
            (t (let ((value (- (preceding-char) ?0)))
@@ -1899,7 +1922,7 @@ Surrounding quotes are already excluded by the position of START and END."
    (buffer-string)))
 
 (defun po-eval-requoted (form prefix obsolete)
-  "Eval FORM, which inserts a string, and return the string fully requoted.
+  "Evaluate FORM and return the resulting string fully requoted.
 If PREFIX, precede the result with its contents.  If OBSOLETE, comment all
 generated lines in the returned string.  Evaluating FORM should insert the
 wanted string in the buffer which is current at the time of evaluation.
@@ -1978,7 +2001,7 @@ Evaluating FORM should insert the wanted string in the current buffer.  If
 FORM is itself a string, then this string is used for insertion.  The string
 is properly requoted before the replacement occurs.
 
-Returns 'nil' if the buffer has not been modified, for if the new msgid
+Return nil if the buffer has not been modified, for if the new msgid
 described by FORM is merely identical to the msgid already in place."
   (let ((string (po-eval-requoted form "msgid" (eq po-entry-type 'obsolete))))
     (save-excursion
@@ -1997,7 +2020,7 @@ Evaluating FORM should insert the wanted string in the current buffer.  If
 FORM is itself a string, then this string is used for insertion.  The string
 is properly requoted before the replacement occurs.
 
-Returns 'nil' if the buffer has not been modified, for if the new msgstr
+Return nil if the buffer has not been modified, for if the new msgstr
 described by FORM is merely identical to the msgstr already in place."
   (let ((string (po-eval-requoted form
                                   (po-get-msgstr-flavor)
@@ -2113,8 +2136,7 @@ If KILL-FLAG, then add the unquoted comment to the kill ring."
 Evaluating FORM should insert the wanted string in the current buffer.
 If FORM is itself a string, then this string is used for insertion.
 The string is properly recommented before the replacement occurs."
-  (let ((obsolete (eq po-entry-type 'obsolete))
-        string)
+  (let (string)
     (po-with-temp-buffer
       (if (stringp form)
           (insert form)
@@ -2161,8 +2183,7 @@ The string is properly recommented before the replacement occurs."
 ;;; Deleting the "previous untranslated" comment.
 
 (defun po-previous-untranslated-region-for (rx)
-  "Return the list of previous untranslated regions (at most one) for the
-given regular expression RX."
+  "Return previous untranslated regions matching RX, at most one."
   (save-excursion
     (goto-char po-start-of-entry)
     (if (re-search-forward rx po-start-of-msgctxt t)
@@ -2177,8 +2198,8 @@ given regular expression RX."
           (po-previous-untranslated-region-for po-any-previous-msgid_plural-regexp)))
 
 (defun po-delete-previous-untranslated ()
-  "Delete the previous msgctxt, msgid, msgid_plural fields (marked as #|
-comments) from the current entry."
+  "Delete previous source strings from the current entry.
+These are the msgctxt, msgid and msgid_plural fields marked with #|."
   (interactive)
   (po-find-span-of-entry)
   (let ((buffer-read-only po-read-only))
@@ -2187,8 +2208,8 @@ comments) from the current entry."
   (po-redisplay))
 
 (defun po-maybe-delete-previous-untranslated ()
-  "Delete the previous msgctxt, msgid, msgid_plural fields (marked as #|
-comments) from the current entry, if the user gives the permission."
+  "Delete previous source strings if configured or permitted by the user.
+These are the msgctxt, msgid and msgid_plural fields marked with #|."
   (po-find-span-of-entry)
   (let ((previous-regions (po-previous-untranslated-regions)))
     (if previous-regions
@@ -2278,24 +2299,21 @@ comments) from the current entry, if the user gives the permission."
   (exit-recursive-edit))
 
 (add-hook 'ediff-keymap-setup-hook
-          '(lambda ()
-             (define-key ediff-mode-map "Q" 'po-ediff-quit)))
+          (lambda ()
+            (define-key ediff-mode-map "Q" #'po-ediff-quit)))
 
-(defun po-ediff-buffers-exit-recursive (b1 b2 oldbuf end)
-  "Ediff buffer B1 and B2, pop back to OLDBUF and replace the old variants.
-This function will delete the first two variants in OLDBUF, call
-`ediff-buffers' to compare both strings and replace the two variants in
-OLDBUF with the contents of B2.
-Once done kill B1 and B2.
-
-For more info cf. `po-subedit-ediff'."
+(defun po-ediff-buffers-exit-recursive (b1 b2 oldbuf end &optional entry-buffer)
+  "Compare B1 and B2 with Ediff, then put the result in OLDBUF.
+Replace the text up to END with the contents of B2, kill both
+comparison buffers, and display ENTRY-BUFFER if it was supplied."
   (ediff-buffers b1 b2)
   (recursive-edit)
   (pop-to-buffer oldbuf)
   (delete-region (point-min) end)
   (insert-buffer-substring b2)
-  (mapc 'kill-buffer `(,b1 ,b2))
-  (display-buffer entry-buffer t))
+  (mapc #'kill-buffer (list b1 b2))
+  (when (buffer-live-p entry-buffer)
+    (display-buffer entry-buffer t)))
 
 (defun po-subedit-ediff ()
   "Edit the subedit buffer using `ediff'.
@@ -2327,33 +2345,32 @@ When done with the `ediff' session press \\[exit-recursive-edit] exit to
         (error "Only 1 msgstr found")
       (setq buf2 (match-string-no-properties 1)
             end-1 (match-beginning 0))
-      (let ((oldbuf (current-buffer)))
-        (save-current-buffer
-          (set-buffer (get-buffer-create
-                       (generate-new-buffer-name buf1)))
-          (setq buffer-read-only nil)
-          (erase-buffer)
-          (insert-buffer-substring oldbuf start-1 end-1)
-          (setq buffer-read-only t))
-
-        (setq start-2 (point))
-        (save-excursion
-          ;; check for a third variant; if found ignore it
-          (if (re-search-forward marker-regex (point-max) t)
-              (setq end-2 (match-beginning 0))
-            (setq end-2 (goto-char (1- (point-max))))))
-        (save-current-buffer
-          (set-buffer (get-buffer-create
-                       (generate-new-buffer-name buf2)))
-          (erase-buffer)
-          (insert-buffer-substring oldbuf start-2 end-2))
-
-        (if (not (string-equal (buffer-substring-no-properties start-1 end-1)
-                               (buffer-substring-no-properties start-2 end-2)))
-            (po-ediff-buffers-exit-recursive buf1 buf2 oldbuf end-2)
-          (message "Variants are equal; delete %s" buf1)
-          (forward-line -1)
-          (delete-region (point-min) (point)))))))
+      (setq start-2 (point)
+            end-2 (save-excursion
+                    ;; If a third variant exists, leave it unchanged.
+                    (if (re-search-forward marker-regex nil t)
+                        (match-beginning 0)
+                      (1- (point-max)))))
+      (if (string-equal (buffer-substring-no-properties start-1 end-1)
+                        (buffer-substring-no-properties start-2 end-2))
+          (progn
+            (message "Variants are equal; delete %s" buf1)
+            (delete-region (point-min) end-1))
+        (let ((oldbuf (current-buffer))
+              compare1 compare2)
+          (unwind-protect
+              (progn
+                (setq compare1 (generate-new-buffer buf1)
+                      compare2 (generate-new-buffer buf2))
+                (with-current-buffer compare1
+                  (insert-buffer-substring oldbuf start-1 end-1)
+                  (setq buffer-read-only t))
+                (with-current-buffer compare2
+                  (insert-buffer-substring oldbuf start-2 end-2))
+                (po-ediff-buffers-exit-recursive
+                 compare1 compare2 oldbuf end-2 entry-buffer))
+            (when (buffer-live-p compare1) (kill-buffer compare1))
+            (when (buffer-live-p compare2) (kill-buffer compare2))))))))
 
 (defun po-subedit-abort ()
   "Exit the subedit buffer, merely discarding its contents."
@@ -2401,8 +2418,8 @@ When done with the `ediff' session press \\[exit-recursive-edit] exit to
 
 (defun po-edit-string (string type expand-tabs)
   "Prepare a pop up buffer for editing STRING, which is of a given TYPE.
-TYPE may be 'comment or 'msgstr.  If EXPAND-TABS, expand tabs to spaces.
-Run functions on po-subedit-mode-hook."
+TYPE may be the symbol `comment' or `msgstr'.
+If EXPAND-TABS, expand tabs to spaces.  Run `po-subedit-mode-hook'."
   (let ((marker (make-marker)))
     (set-marker marker (cond ((eq type 'comment) po-start-of-msgid)
                              ((eq type 'msgstr) po-start-of-msgstr-form)))
@@ -2442,7 +2459,7 @@ Run functions on po-subedit-mode-hook."
               (progn
                 (easy-menu-define po-subedit-mode-menu po-subedit-mode-map ""
                   po-subedit-mode-menu-layout)
-                (and po-XEMACS (easy-menu-add po-subedit-mode-menu))))
+                (po--add-xemacs-menu po-subedit-mode-menu)))
           (set-syntax-table po-subedit-mode-syntax-table)
           (run-hooks 'po-subedit-mode-hook)
           (message po-subedit-message)))))
@@ -2519,7 +2536,9 @@ To minibuffer messages sent while normalizing, add the EXPLAIN string."
     (message (_"Normalizing %d...done") counter)))
 
 ;; Normalize, but the British way! :-)
-(defsubst po-normalise () (po-normalize))
+(defsubst po-normalise ()
+  "Normalize all entries in the PO file."
+  (po-normalize))
 
 (defun po-normalize ()
   "Normalize all entries in the PO file."
@@ -2572,11 +2591,11 @@ To minibuffer messages sent while normalizing, add the EXPLAIN string."
   (po-show-auxiliary-list))
 
 (defun po-seek-equivalent-translation (name string)
-  "Search a PO file NAME for a 'msgid' STRING having a non-empty 'msgstr'.
-STRING is the full quoted msgid field, including the 'msgid' keyword.  When
-found, display the file over the current window, with the 'msgstr' field
-possibly highlighted, the cursor at start of msgid, then return 't'.
-Otherwise, move nothing, and just return 'nil'."
+  "Find STRING with a nonempty translation in PO file NAME.
+STRING is the full quoted msgid field, including the msgid keyword.
+On success, display the file, put point at the start of the msgid,
+optionally highlight the msgstr, and return t.  Otherwise return nil
+without moving point."
   (let ((current (current-buffer))
         (buffer (find-file-noselect name)))
     (set-buffer buffer)
@@ -2613,7 +2632,7 @@ Otherwise, move nothing, and just return 'nil'."
       found)))
 
 (defun po-cycle-auxiliary ()
-  "Select the next auxiliary file having an entry with same 'msgid'."
+  "Select the next auxiliary file having an entry with the same msgid."
   (interactive)
   (po-find-span-of-entry)
   (if po-auxiliary-list
@@ -2651,7 +2670,7 @@ Otherwise, move nothing, and just return 'nil'."
 
 (defun po-select-auxiliary ()
   "Select one of the available auxiliary files and locate an equivalent entry.
-If an entry having the same 'msgid' cannot be found, merely select the file
+If an entry having the same msgid cannot be found, merely select the file
 without moving its cursor."
   (interactive)
   (po-find-span-of-entry)
@@ -2733,7 +2752,10 @@ without moving its cursor."
 (defun po-show-source-context (triplet)
   "Show the source context given a TRIPLET which is (PROMPT FILE LINE)."
   (find-file-other-window (car (cdr triplet)))
-  (goto-line (car (cdr (cdr triplet))))
+  (save-restriction
+    (widen)
+    (goto-char (point-min))
+    (forward-line (1- (nth 2 triplet))))
   (other-window 1)
   (let ((maximum 0)
         position
@@ -2785,10 +2807,16 @@ If the command is repeated many times in a row, cycle through contexts."
 (defvar po-current-po-buffer)
 (defvar po-current-po-keywords)
 
+(defun po--tags-loop-continue (first-time)
+  "Continue the TAGS search, initializing it if FIRST-TIME is non-nil."
+  ;; Preserve the TAGS table iteration and the tags-loop-operate protocol.
+  (with-suppressed-warnings ((obsolete tags-loop-continue))
+    (tags-loop-continue first-time)))
+
 (defun po-tags-search (restart)
   "Find an unmarked translatable string through all files in tags table.
 Disregard some simple strings which are most probably non-translatable.
-With prefix argument, restart search at first file."
+With prefix argument RESTART, start the search at the first file."
   (interactive "P")
   (require 'etags)
   ;; Ensure there is no highlighting, in case the search fails.
@@ -2802,11 +2830,11 @@ With prefix argument, restart search at first file."
     (if (and (not restart)
              (eq (car tags-loop-operate) 'po-tags-loop-operate))
         ;; Continue last po-tags-search.
-        (tags-loop-continue nil)
+        (po--tags-loop-continue nil)
       ;; Start or restart po-tags-search all over.
       (setq tags-loop-scan '(po-tags-loop-scan)
             tags-loop-operate '(po-tags-loop-operate))
-      (tags-loop-continue t))
+      (po--tags-loop-continue t))
     (select-window (get-buffer-window po-current-po-buffer)))
   (if po-string-contents
       (let ((window (selected-window))
@@ -2866,8 +2894,7 @@ Disregard some simple strings which are most probably non-translatable."
     (if data
         ;; Save information for marking functions.
         (let ((buffer (current-buffer)))
-          (save-excursion
-            (set-buffer po-current-po-buffer)
+          (with-current-buffer po-current-po-buffer
             (setq po-string-contents (nth 0 data)
                   po-string-buffer buffer
                   po-string-start (nth 1 data)
@@ -2885,12 +2912,12 @@ Disregard some simple strings which are most probably non-translatable."
         (buffer po-string-buffer)
         (start po-string-start)
         (end po-string-end)
-        line string)
+        line)
     ;; Mark string in program sources.
-    (save-excursion
-      (set-buffer buffer)
-      (setq line (count-lines (point-min) start))
-      (apply po-mark-string-function start end keyword nil))
+    (with-current-buffer buffer
+      (save-excursion
+        (setq line (count-lines (point-min) start))
+        (apply po-mark-string-function start end keyword nil)))
     ;; Add PO file entry.
     (let ((buffer-read-only po-read-only))
       (goto-char (point-max))
@@ -2909,16 +2936,16 @@ Disregard some simple strings which are most probably non-translatable."
   (po-mark-found-string "_"))
 
 (defun po-select-mark-and-mark (arg)
-  "Mark last found string in program sources as translatable, ask for keywoard,
-using completion.  With prefix argument, just ask the name of a preferred
-keyword for subsequent commands, also added to possible completions."
+  "Mark the last found string as translatable using a completed keyword.
+With prefix argument ARG, also add a preferred keyword to the completions
+for subsequent commands."
   (interactive "P")
   (if arg
       (let ((keyword (list (read-from-minibuffer (_"Keyword: ")))))
         (setq po-keywords (cons keyword (delete keyword po-keywords))))
     (or po-string-contents (error (_"No such string")))
     (let* ((default (car (car po-keywords)))
-           (keyword (completing-read (format (_"Mark with keywoard? [%s] ")
+           (keyword (completing-read (format (_"Mark with keyword? [%s] ")
                                              default)
                                      po-keywords nil t )))
       (if (string-equal keyword "") (setq keyword default))
@@ -2946,12 +2973,12 @@ These variables are locally set in source buffer only when not already bound."
     (or (boundp 'po-mark-string-function)
         (set (make-local-variable 'po-mark-string-function) (cdr pair)))))
 
-(defun po-find-unknown-string (keywords)
-  "Dummy function to skip over a file, finding no string in it."
+(defun po-find-unknown-string (_keywords)
+  "Skip a file, returning nil regardless of KEYWORDS."
   nil)
 
-(defun po-mark-unknown-string (start end keyword)
-  "Dummy function to mark a given string.  May not be called."
+(defun po-mark-unknown-string (_start _end _keyword)
+  "Signal an error instead of marking START to END with KEYWORD."
   (error (_"Dummy function called")))
 
 ;;; Awk mode specifics.
@@ -3016,7 +3043,7 @@ Leave point after marked string."
 
 ;;; Bash mode specifics.
 
-(defun po-find-bash-string (keywords)
+(defun po-find-bash-string (_keywords)
   "Find the next unmarked Bash string.  KEYWORDS are merely ignored.
 Return (CONTENTS START END) for the found string, or nil if none found."
   (let (start end)
@@ -3049,8 +3076,9 @@ Return (CONTENTS START END) for the found string, or nil if none found."
     (and start end
          (list (po-extract-unquoted (current-buffer) start end) start end))))
 
-(defun po-mark-bash-string (start end keyword)
-  "Mark the Bash string, from START to END, with '$'.  KEYWORD is ignored.
+(defun po-mark-bash-string (start end _keyword)
+  "Mark the Bash string from START to END with a dollar sign.
+KEYWORD is ignored.
 Leave point after marked string."
   (goto-char start)
   (insert "$")
@@ -3349,7 +3377,7 @@ Leave point after marked string."
   (po-compute-counters t))
 
 (defun po-validate ()
-  "Use 'msgfmt' for validating the current PO file contents."
+  "Use `msgfmt' to validate the current PO file contents."
   (interactive)
   ;; The 'compile' subsystem is autoloaded through a call to (compile ...).
   ;; We need to initialize it outside of any binding. Without this statement,
@@ -3365,8 +3393,8 @@ Leave point after marked string."
               (concat (file-name-sans-extension buffer-file-name) ".mo")
             dev-null))
          (compilation-buffer-name-function
-          (function (lambda (mode-name)
-                      (concat "*" mode-name " validation*"))))
+          (function (lambda (name)
+                      (concat "*" name " validation*"))))
          (compile-command (concat po-msgfmt-program
                                   " --statistics -c -v -o "
                                   (shell-quote-argument output) " "
@@ -3376,7 +3404,7 @@ Leave point after marked string."
 
 (defvar po-msgfmt-version-checked nil)
 (defun po-msgfmt-version-check ()
-  "'msgfmt' from GNU gettext 0.10.36 or greater is required."
+  "Require `msgfmt' from GNU gettext 0.10.36 or newer."
   (po-with-temp-buffer
     (or
      ;; Don't bother checking again.
