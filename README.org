@@ -1,107 +1,44 @@
 #+author: conao3
-
 #+html: <p align="center"><img src="docs/assets/banner.png" alt="po-mode.el: GNU gettext&#x27;s po-mode for Emacs, a major mode for editing PO files" width="880"></p>
 #+html: <p align="center"><strong>GNU gettext's po-mode for Emacs, a major mode for editing PO files</strong></p>
 #+html: <p align="center"><a href="https://elispore.conao3.com/?q=repo:conao3/po-mode.el"><img src="https://img.shields.io/static/v1?label=elispore&message=po-mode.el&color=c96442" alt="Elispore"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/po-mode.el" alt="License"></a> <a href="https://github.com/conao3/po-mode.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/po-mode.el?style=flat" alt="GitHub stars"></a></p>
 #+html: <p align="center"><a href="#installation">Installation</a> | <a href="#basic-usage">Basic Usage</a> | <a href="#license">License</a></p>
 #+html: <h1>po-mode.el</h1>
 
-* Overview
-
-This repository provides ~po-mode.el~ packaged for modern Emacs package managers.
-
-~po-mode~ is a major mode for editing GNU gettext PO files, which are used for internationalization (i18n) and localization of software. It provides translators with a powerful editing environment specifically designed for working with translation files.
-
-The files included here are sourced from GNU gettext (version 0.19.8.1) and are distributed under the GPLv3 license.
-
-* Features
-
-- Dedicated major mode for PO file editing
-- Navigate between translated and untranslated entries
-- Edit msgstr entries with proper handling of special characters
-- Support for plural forms in translations
-- Automatic detection of file encoding
-- Integration with gettext toolchain
+Editing GNU gettext =.po= and =.pot= translation catalogs as raw text makes it easy to break string quoting, overlook fuzzy entries, or miss syntax issues. =po-mode.el= packages GNU gettext 0.19.8.1's =po-mode.el= (v2.24), =po-compat.el=, and =start-po.el= so you can navigate, edit, and validate translation files directly inside Emacs.
 
 * Installation
 
-** Using leaf (recommended)
+Note that MELPA's =po-mode= recipe points to GNU Savannah upstream. To install this repository directly, use =package-vc-install= (Emacs 29+) or add a local clone to =load-path= and register =auto-mode-alist=:
 
 #+begin_src emacs-lisp
-(leaf po-mode
-  :ensure t
-  :mode ("\\.po\\'" . po-mode))
+;; Built-in package-vc (Emacs 29+)
+(package-vc-install "https://github.com/conao3/po-mode.el")
 #+end_src
 
-** Using use-package
-
 #+begin_src emacs-lisp
-(use-package po-mode
-  :ensure t
-  :mode ("\\.po\\'" . po-mode))
-#+end_src
-
-** Manual installation
-
-Add the following to your init file:
-
-#+begin_src emacs-lisp
-(autoload 'po-mode "po-mode"
-          "Major mode for translators to edit PO files" t)
-(setq auto-mode-alist (cons '("\\.po\\'\\|\\.po\\." . po-mode)
-                            auto-mode-alist))
-
-;; For automatic encoding detection
-(autoload 'po-find-file-coding-system "po-compat")
-(modify-coding-system-alist 'file "\\.po\\'\\|\\.po\\."
-                            'po-find-file-coding-system)
+;; Manual load-path
+(add-to-list 'load-path "/path/to/po-mode.el")
+(autoload 'po-mode "po-mode" "Major mode for translators to edit PO files" t)
+(add-to-list 'auto-mode-alist '("\\.po\\'\\|\\.po\\.\\|\\.pot\\'" . po-mode))
 #+end_src
 
 * Basic Usage
 
-When visiting a PO file, ~po-mode~ activates automatically. The mode line counts the translated (t), fuzzy (f), untranslated (u) and obsolete (o) entries.
+Open any =.po= or =.pot= file to enter =po-mode=. The buffer opens in read-only navigation mode so entries are edited safely through dedicated subedit buffers.
 
-[[file:images/po-mode.png]]
-
-The screenshots use sample data and the ~modus-operandi~ theme.
-
-Key bindings include:
-
-| Key       | Description                              |
-|-----------+------------------------------------------|
-| =RET=     | Edit the current entry                   |
-| =n= / =p= | Move to next/previous entry              |
-| =u=       | Move to next untranslated entry          |
-| =f=       | Move to next fuzzy entry                 |
-| =k=       | Kill the current entry's translation     |
-| =w=       | Copy msgstr to the kill ring             |
-| =V=       | Validate the PO file                     |
-| =?=       | Display help                             |
-
-=RET= opens the msgstr of the current entry in another window, with its msgid highlighted. =C-c C-c= applies the edit and =C-c C-k= aborts it.
-
-[[file:images/edit-msgstr.png]]
-
-=V= checks the file with GNU ~msgfmt~ and shows the result.
-
-[[file:images/validate.png]]
-
-* Development
-
-Run ~make check~ with GNU Emacs and Make installed.  It checks documentation,
-treats byte-compilation warnings as errors, and runs the ERT suite on synthetic
-PO files.  No packages, translations, or external tools are downloaded.
-Set ~EMACS=/path/to/emacs~ to test another executable.
-
-* Related Resources
-
-- [[https://www.gnu.org/software/gettext/manual/gettext.html][GNU gettext manual]]
-- [[https://www.gnu.org/software/gettext/][GNU gettext project page]]
-- [[https://www.patreon.com/conao3][Become a patron on Patreon]]
-- [[https://join.slack.com/t/conao3-support/shared_invite/enQtNjUzMDMxODcyMjE1LTA4ZGRmOWYwZWE3NmE5NTkyZjk3M2JhYzU2ZmRkMzdiMDdlYTQ0ODMyM2ExOGY0OTkzMzZiMTNmZjJjY2I5NTM][Chat on Slack]]
+| Key | Action |
+| --- | --- |
+| =RET= | Edit the current =msgstr= (=C-c C-c= to apply, =C-c C-k= to abort) |
+| =n= / =p= | Move to the next or previous entry |
+| =u= | Jump to the next untranslated entry |
+| =f= | Jump to the next fuzzy entry |
+| =t= | Jump to the next translated entry |
+| =o= | Jump to the next obsolete entry |
+| =V= | Validate the catalog with =msgfmt= |
+| === | Display translation statistics |
+| =q= | Quit =po-mode= |
 
 * License
 
-This package is distributed under the GNU General Public License v3.0. See the [[file:LICENSE][LICENSE]] file for details.
-
-The original ~po-mode.el~ was written by Francois Pinard and Greg McGary as part of the GNU gettext project.
+GPL-3.0. See [[file:LICENSE][LICENSE]] for details.
